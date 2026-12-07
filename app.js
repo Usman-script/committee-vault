@@ -1,8 +1,8 @@
 // ==========================================
-// CommitteeVault v2.0 — Core Application Logic
+// CommitteeVault v3.0 — Core Application Logic
 // ==========================================
 
-const STORAGE_KEY = 'committee_vault_v2';
+const STORAGE_KEY = 'committee_vault_v3';
 
 let appState = {
   profile: {
@@ -16,6 +16,7 @@ let appState = {
 let activeBcId = null;
 let activeMonthIndex = 0;
 let setupBcType = 'new';
+let editingBcId = null; // null = creating new; string = editing existing BC
 
 const views = document.querySelectorAll('.view');
 const navItems = document.querySelectorAll('.nav-item');
@@ -29,18 +30,30 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function loadState() {
-  const saved = localStorage.getItem(STORAGE_KEY);
+  const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('committee_vault_v2');
   if (saved) {
     try {
       const parsed = JSON.parse(saved);
       appState = {
         profile: parsed.profile || { name: '', pin: '', onboarded: false },
-        committees: parsed.committees || []
+        committees: (parsed.committees || []).map(migrateLegacyBc)
       };
     } catch (e) {
       console.error('State load error', e);
     }
   }
+}
+
+// Ensure older saved BCs seamlessly work with multi-payout arrays
+function migrateLegacyBc(bc) {
+  const payoutsPerMonth = bc.payoutsPerMonth || 1;
+  const schedule = (bc.schedule || []).map(s => ({
+    ...s,
+    recipients: Array.isArray(s.recipients)
+      ? s.recipients
+      : [s.recipientName || 'Slot Recipient']
+  }));
+  return { ...bc, payoutsPerMonth, schedule };
 }
 
 function saveState() {
@@ -58,7 +71,7 @@ function setDefaultCalendarInputs() {
   const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   document.getElementById('bc-start-month').value = ym;
   document.getElementById('bc-current-calendar-month').value = ym;
-  document.getElementById('header-date').textContent = now.toLocaleDateString('en-US', {
+  document.getElementById('header-date').textContent = now.toLocaleDateString('en-GB', {
     weekday: 'short',
     day: 'numeric',
     month: 'long',
@@ -67,7 +80,7 @@ function setDefaultCalendarInputs() {
 }
 
 // ==========================================
-// Welcome Screen, User Profile & PIN Security
+// Welcome Screen, Profile & PIN Security
 // ==========================================
 function initWelcomeOrLockScreen() {
   const welcomeOverlay = document.getElementById('welcome-screen');
@@ -102,7 +115,6 @@ function applyProfileHeader() {
 // Event Listeners
 // ==========================================
 function bindEvents() {
-  // Onboarding Complete
   document.getElementById('btn-complete-onboarding').addEventListener('click', () => {
     const name = document.getElementById('setup-username').value.trim() || 'Organizer';
     const pin = document.getElementById('setup-pin').value.trim();
@@ -117,7 +129,6 @@ function bindEvents() {
     renderDashboard();
   });
 
-  // PIN Unlock
   document.getElementById('btn-unlock-app').addEventListener('click', () => {
     const entered = document.getElementById('unlock-pin-input').value.trim();
     if (entered === appState.profile.pin) {
@@ -130,12 +141,8 @@ function bindEvents() {
     }
   });
 
-  // Lock Now Button
-  document.getElementById('btn-lock-now').addEventListener('click', () => {
-    initWelcomeOrLockScreen();
-  });
+  document.getElementById('btn-lock-now').addEventListener('click', initWelcomeOrLockScreen);
 
-  // Bottom Navigation
   navItems.forEach(btn => {
     btn.addEventListener('click', () => {
       switchView(btn.dataset.target);
@@ -149,13 +156,13 @@ function bindEvents() {
     renderDashboard();
   });
 
-  // Create Modal Triggers
-  document.getElementById('btn-open-create').addEventListener('click', () => openCreateModal());
+  // Create & Edit BC Modal
+  document.getElementById('btn-open-create').addEventListener('click', () => openCreateOrEditModal(null));
+  document.getElementById('btn-edit-bc').addEventListener('click', () => openCreateOrEditModal(activeBcId));
   document.getElementById('btn-close-create').addEventListener('click', () => {
     document.getElementById('modal-create').classList.add('hidden');
   });
 
-  // New vs Ongoing Calendar Switcher
   document.querySelectorAll('.seg-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
@@ -168,15 +175,22 @@ function bindEvents() {
     });
   });
 
-  // Calendar & Amount Live Listeners
-  document.getElementById('bc-amount').addEventListener('input', updateSetupPreview);
-  document.getElementById('bc-months').addEventListener('input', updateSetupPreview);
-  document.getElementById('bc-start-month').addEventListener('change', updateSetupPreview);
-  document.getElementById('bc-current-calendar-month').addEventListener('change', updateSetupPreview);
+  ['bc-amount', 'bc-months', 'bc-payouts-per-month', 'bc-start-month', 'bc-current-calendar-month'].forEach(id => {
+    document.getElementById(id).addEventListener('input', updateSetupPreview);
+    document.getElementById(id).addEventListener('change', updateSetupPreview);
+  });
+
   document.getElementById('btn-add-participant').addEventListener('click', () => addParticipantRow());
   document.getElementById('btn-save-bc').addEventListener('click', handleSaveCommittee);
 
-  // Month Navigation & Dropdown Jump
+  // Full Schedule Editor Modal
+  document.getElementById('btn-open-schedule-editor').addEventListener('click', openScheduleEditorModal);
+  document.getElementById('btn-close-schedule').addEventListener('click', () => {
+    document.getElementById('modal-schedule').classList.add('hidden');
+  });
+  document.getElementById('btn-save-schedule').addEventListener('click', saveScheduleEditorChanges);
+
+  // Month Navigation
   document.getElementById('btn-prev-month').addEventListener('click', () => {
     if (activeMonthIndex > 0) {
       activeMonthIndex--;
@@ -197,7 +211,6 @@ function bindEvents() {
     renderCommitteeDetail();
   });
 
-  // Payout Delivered Toggle
   document.getElementById('chk-payout-delivered').addEventListener('change', (e) => {
     const bc = getActiveBc();
     if (!bc) return;
@@ -206,7 +219,6 @@ function bindEvents() {
     renderCommitteeDetail();
   });
 
-  // Delete BC
   document.getElementById('btn-delete-bc').addEventListener('click', () => {
     if (!confirm('Delete this committee permanently?')) return;
     appState.committees = appState.committees.filter(c => c.id !== activeBcId);
@@ -215,7 +227,6 @@ function bindEvents() {
     renderDashboard();
   });
 
-  // Selective WhatsApp Reminder Button
   document.getElementById('btn-send-selected-wa').addEventListener('click', sendSelectedWhatsAppReminders);
 
   // Smart Planner
@@ -227,7 +238,7 @@ function bindEvents() {
   });
   document.getElementById('btn-calculate-plan').addEventListener('click', runSmartPlanner);
 
-  // Profile, Security & Backup Modal
+  // Profile & Backup Modal
   document.getElementById('btn-backup').addEventListener('click', () => {
     document.getElementById('edit-username').value = appState.profile.name || '';
     document.getElementById('edit-pin').value = appState.profile.pin || '';
@@ -264,7 +275,7 @@ function bindEvents() {
     try {
       const parsed = JSON.parse(document.getElementById('backup-code-area').value);
       if (parsed && Array.isArray(parsed.committees)) {
-        appState.committees = parsed.committees;
+        appState.committees = parsed.committees.map(migrateLegacyBc);
         if (parsed.profile) appState.profile = parsed.profile;
         saveState();
         applyProfileHeader();
@@ -301,7 +312,8 @@ function renderDashboard() {
 
   let totalMonthlyAll = 0;
   appState.committees.forEach(bc => {
-    totalMonthlyAll += bc.amountPerShare * bc.totalMonths;
+    const payoutsPerMonth = bc.payoutsPerMonth || 1;
+    totalMonthlyAll += bc.amountPerShare * bc.totalMonths * payoutsPerMonth;
   });
   commitEl.textContent = `PKR ${totalMonthlyAll.toLocaleString()}`;
 
@@ -309,27 +321,31 @@ function renderDashboard() {
     listEl.innerHTML = `
       <div class="card-surface" style="text-align:center; padding:32px 16px;">
         <h3 style="margin-bottom:6px;">No Committees Yet</h3>
-        <p class="hint-text" style="margin-bottom:16px;">Tap "+ New BC" to start a fresh committee or pick start/current calendar months for an ongoing BC.</p>
-        <button class="btn-primary" onclick="openCreateModal()">+ Setup First Committee</button>
+        <p class="hint-text" style="margin-bottom:16px;">Tap "+ New BC" to create a committee with single or multiple payouts per month.</p>
+        <button class="btn-primary" onclick="openCreateOrEditModal(null)">+ Setup First Committee</button>
       </div>
     `;
     return;
   }
 
   listEl.innerHTML = appState.committees.map(bc => {
-    const totalPot = bc.amountPerShare * bc.totalMonths;
+    const payoutsPerMonth = bc.payoutsPerMonth || 1;
+    const singlePayout = bc.amountPerShare * bc.totalMonths;
+    const monthlyPool = singlePayout * payoutsPerMonth;
+    const endMonthLabel = addMonthsToYearMonth(bc.startMonth, bc.totalMonths - 1);
     const completedCount = bc.schedule.filter(s => s.payoutDelivered).length;
     const nextSlot = bc.schedule.find(s => !s.payoutDelivered) || bc.schedule[bc.totalMonths - 1];
+    const nextNames = (nextSlot.recipients || []).join(' & ');
 
     return `
       <div class="bc-card" onclick="openCommitteeDetail('${bc.id}')">
         <div class="bc-card-top">
           <div>
             <div class="bc-card-title">${escapeHtml(bc.name)}</div>
-            <span class="hint-text">${bc.participants.length} Members • ${bc.totalMonths} Slots</span>
+            <span class="hint-text">${bc.participants.length} Members • ${bc.totalMonths} Mos (${payoutsPerMonth} payout/mo)</span>
           </div>
           <span class="badge-pill ${completedCount > 0 ? 'badge-ongoing' : ''}">
-            ${completedCount}/${bc.totalMonths} Months Done
+            ${completedCount}/${bc.totalMonths} Mos Done
           </span>
         </div>
         <div class="bc-card-stats">
@@ -338,17 +354,17 @@ function renderDashboard() {
             <strong>PKR ${bc.amountPerShare.toLocaleString()}</strong>
           </div>
           <div>
-            <span>Monthly Pool</span>
-            <strong>PKR ${totalPot.toLocaleString()}</strong>
+            <span>Single Payout</span>
+            <strong>PKR ${singlePayout.toLocaleString()}</strong>
           </div>
           <div>
-            <span>Next Payout</span>
-            <strong>${escapeHtml(nextSlot.recipientName)}</strong>
+            <span>Monthly Pool</span>
+            <strong>PKR ${monthlyPool.toLocaleString()}</strong>
           </div>
         </div>
         <div class="bc-card-footer">
-          <span>Started: ${formatYearMonth(bc.startMonth)}</span>
-          <span style="color:var(--sage-primary); font-weight:600;">Open Ledger →</span>
+          <span>${formatYearMonth(bc.startMonth)} → ${endMonthLabel}</span>
+          <span style="color:var(--sage-primary); font-weight:600;">Next: ${escapeHtml(nextNames)} →</span>
         </div>
       </div>
     `;
@@ -356,34 +372,69 @@ function renderDashboard() {
 }
 
 // ==========================================
-// Committee Creation (Calendar Auto-Diff + 0.5 Half Shares)
+// Create OR Edit Committee Modal
 // ==========================================
-function openCreateModal(prefill = null) {
+function openCreateOrEditModal(bcIdToEdit = null, prefill = null) {
+  editingBcId = bcIdToEdit;
   document.getElementById('modal-create').classList.remove('hidden');
   const builder = document.getElementById('participant-builder-list');
   builder.innerHTML = '';
 
-  if (prefill) {
-    document.getElementById('bc-amount').value = prefill.amount;
-    document.getElementById('bc-months').value = prefill.months;
+  const modalTitle = document.getElementById('modal-create-title');
+  const saveBtn = document.getElementById('btn-save-bc');
+  const statusWrap = document.getElementById('bc-status-toggle-wrap');
+
+  if (editingBcId) {
+    const bc = appState.committees.find(c => c.id === editingBcId);
+    if (!bc) return;
+
+    modalTitle.textContent = 'Edit Committee (BC)';
+    saveBtn.textContent = 'Save Changes';
+    statusWrap.style.display = 'none';
+    document.getElementById('ongoing-calendar-group').style.display = 'none';
+    document.getElementById('auto-calc-months-note').classList.add('hidden');
+
+    document.getElementById('bc-name').value = bc.name;
+    document.getElementById('bc-amount').value = bc.amountPerShare;
+    document.getElementById('bc-months').value = bc.totalMonths;
+    document.getElementById('bc-payouts-per-month').value = bc.payoutsPerMonth || 1;
+    document.getElementById('bc-start-month').value = bc.startMonth;
+
+    bc.participants.forEach(p => {
+      addParticipantRow(p.name, p.phone, p.shares, p.id);
+    });
+  } else {
+    modalTitle.textContent = 'Setup Committee (BC)';
+    saveBtn.textContent = 'Create & Launch Ledger';
+    statusWrap.style.display = 'block';
+    document.getElementById('bc-name').value = '';
+
+    if (prefill) {
+      document.getElementById('bc-amount').value = prefill.amount;
+      document.getElementById('bc-months').value = prefill.months;
+      document.getElementById('bc-payouts-per-month').value = prefill.payoutsPerMonth || 1;
+    }
+
+    const organizerName = appState.profile.name || 'You (Organizer)';
+    addParticipantRow(organizerName, '', 1);
+    addParticipantRow('Member 2', '', 1);
+    addParticipantRow('Member 3', '', 1);
   }
 
-  const organizerName = appState.profile.name || 'You (Organizer)';
-  addParticipantRow(organizerName, '', 1);
-  addParticipantRow('Member 2', '', 1);
-  addParticipantRow('Member 3', '', 1);
   updateSetupPreview();
 }
 
-function addParticipantRow(name = '', phone = '', shares = 1) {
+function addParticipantRow(name = '', phone = '', shares = 1, existingId = null) {
   const builder = document.getElementById('participant-builder-list');
   const row = document.createElement('div');
   row.className = 'p-builder-row';
+  if (existingId) row.dataset.pid = existingId;
+
   row.innerHTML = `
     <input type="text" class="p-name" placeholder="Name" value="${escapeHtml(name)}" />
     <input type="tel" class="p-phone" placeholder="923001234567" value="${escapeHtml(phone)}" />
     <select class="p-shares" title="Share Allocation">
-      <option value="0.5" ${shares === 0.5 ? 'selected' : ''}>0.5 Share (Half)</option>
+      <option value="0.5" ${shares === 0.5 ? 'selected' : ''}>0.5 Share (50%)</option>
       <option value="1" ${shares === 1 ? 'selected' : ''}>1 Share</option>
       <option value="2" ${shares === 2 ? 'selected' : ''}>2 Shares</option>
       <option value="3" ${shares === 3 ? 'selected' : ''}>3 Shares</option>
@@ -404,41 +455,72 @@ function calculateCalendarDiffMonths(startYm, currentYm) {
 
 function updateSetupPreview() {
   const amount = parseInt(document.getElementById('bc-amount').value, 10) || 0;
-  const totalMonths = parseInt(document.getElementById('bc-months').value, 10) || 0;
-  document.getElementById('setup-pot-preview').textContent = `PKR ${(amount * totalMonths).toLocaleString()}`;
+  const totalMonths = parseInt(document.getElementById('bc-months').value, 10) || 1;
+  const payoutsPerMonth = parseInt(document.getElementById('bc-payouts-per-month').value, 10) || 1;
+  const startYm = document.getElementById('bc-start-month').value;
 
-  if (setupBcType === 'ongoing') {
-    const startYm = document.getElementById('bc-start-month').value;
+  const singlePayout = amount * totalMonths;
+  const monthlyCollection = singlePayout * payoutsPerMonth;
+  const requiredShares = totalMonths * payoutsPerMonth;
+
+  document.getElementById('setup-single-payout-preview').textContent = `PKR ${singlePayout.toLocaleString()}`;
+  document.getElementById('setup-pot-preview').textContent = `PKR ${monthlyCollection.toLocaleString()}`;
+
+  if (startYm) {
+    document.getElementById('bc-end-month-display').value = addMonthsToYearMonth(startYm, totalMonths - 1);
+  }
+
+  if (!editingBcId && setupBcType === 'ongoing') {
     const currYm = document.getElementById('bc-current-calendar-month').value;
     const diff = Math.min(calculateCalendarDiffMonths(startYm, currYm), Math.max(0, totalMonths - 1));
     document.getElementById('auto-calc-months-note').innerHTML =
       `Calendar detected: <strong>${diff} month(s)</strong> completed (${formatYearMonth(startYm)} → ${formatYearMonth(currYm)}).`;
   }
 
-  let assignedSlots = 0;
+  let assignedShares = 0;
   document.querySelectorAll('.p-shares').forEach(sel => {
-    assignedSlots += parseFloat(sel.value) || 0;
+    assignedShares += parseFloat(sel.value) || 0;
   });
 
   const counterEl = document.getElementById('slot-counter-bar');
-  const isExact = Math.abs(assignedSlots - totalMonths) < 0.001;
-  counterEl.innerHTML = `Assigned Slots: <strong style="color:${isExact ? 'var(--sage-primary)' : 'var(--terracotta)'}">${assignedSlots}</strong> / <strong>${totalMonths}</strong>`;
+  const isExact = Math.abs(assignedShares - requiredShares) < 0.001;
+  counterEl.innerHTML = `Assigned Shares: <strong style="color:${isExact ? 'var(--sage-primary)' : 'var(--terracotta)'}">${assignedShares}</strong> / <strong>${requiredShares}</strong> (${totalMonths} mos × ${payoutsPerMonth} payout/mo)`;
+}
+
+function buildExpandedPayoutSlots(participants) {
+  const slots = [];
+  const halfQueue = [];
+
+  participants.forEach(p => {
+    if (p.shares === 0.5) {
+      halfQueue.push(p);
+    } else {
+      const count = Math.round(p.shares);
+      for (let s = 1; s <= count; s++) {
+        slots.push(count > 1 ? `${p.name} (Share #${s})` : p.name);
+      }
+    }
+  });
+
+  for (let i = 0; i < halfQueue.length; i += 2) {
+    const first = halfQueue[i];
+    const second = halfQueue[i + 1];
+    slots.push(second ? `${first.name} + ${second.name} (50/50 Split)` : `${first.name} (Half Share)`);
+  }
+
+  return slots;
 }
 
 function handleSaveCommittee() {
   const name = document.getElementById('bc-name').value.trim() || 'Monthly Committee';
   const amountPerShare = parseInt(document.getElementById('bc-amount').value, 10) || 0;
   const totalMonths = parseInt(document.getElementById('bc-months').value, 10) || 0;
+  const payoutsPerMonth = parseInt(document.getElementById('bc-payouts-per-month').value, 10) || 1;
   const startMonth = document.getElementById('bc-start-month').value;
+  const requiredShares = totalMonths * payoutsPerMonth;
 
-  let completedMonths = 0;
-  if (setupBcType === 'ongoing') {
-    const currYm = document.getElementById('bc-current-calendar-month').value;
-    completedMonths = Math.min(calculateCalendarDiffMonths(startMonth, currYm), totalMonths - 1);
-  }
-
-  if (amountPerShare <= 0 || totalMonths < 2) {
-    alert('Please enter a valid monthly share amount and at least 2 months.');
+  if (amountPerShare <= 0 || totalMonths < 1) {
+    alert('Please enter a valid monthly share amount and duration.');
     return;
   }
 
@@ -450,44 +532,75 @@ function handleSaveCommittee() {
     const pName = row.querySelector('.p-name').value.trim() || `Member ${idx + 1}`;
     const pPhone = row.querySelector('.p-phone').value.trim().replace(/[^0-9]/g, '');
     const shares = parseFloat(row.querySelector('.p-shares').value) || 1;
+    const pid = row.dataset.pid || `p_${Date.now()}_${idx}`;
     totalShares += shares;
 
     participants.push({
-      id: `p_${Date.now()}_${idx}`,
+      id: pid,
       name: pName,
       phone: pPhone,
       shares: shares
     });
   });
 
-  if (Math.abs(totalShares - totalMonths) > 0.001) {
-    alert(`Total assigned shares (${totalShares}) must equal total months (${totalMonths}). Note: Two 0.5 half-shares equal 1 full slot.`);
+  if (Math.abs(totalShares - requiredShares) > 0.001) {
+    alert(`Total assigned shares (${totalShares}) must equal ${requiredShares} (${totalMonths} months × ${payoutsPerMonth} payout/month). Two 0.5 half-shares equal 1 full share.`);
     return;
   }
 
-  // Pair 0.5 half-shares into combined payout slots, and expand full shares
-  const expandedSlots = [];
-  const halfSharesQueue = [];
+  const expandedSlots = buildExpandedPayoutSlots(participants);
 
-  participants.forEach(p => {
-    if (p.shares === 0.5) {
-      halfSharesQueue.push(p);
-    } else {
-      const count = Math.round(p.shares);
-      for (let s = 1; s <= count; s++) {
-        expandedSlots.push({
-          recipientName: count > 1 ? `${p.name} (Share #${s})` : p.name
-        });
+  if (editingBcId) {
+    const existingBc = appState.committees.find(c => c.id === editingBcId);
+    if (!existingBc) return;
+
+    const updatedSchedule = [];
+    for (let m = 0; m < totalMonths; m++) {
+      const oldMonth = existingBc.schedule[m];
+      const payments = {};
+      participants.forEach(p => {
+        payments[p.id] = oldMonth && oldMonth.payments ? !!oldMonth.payments[p.id] : false;
+      });
+
+      const defaultRecipients = [];
+      for (let k = 0; k < payoutsPerMonth; k++) {
+        defaultRecipients.push(expandedSlots[m * payoutsPerMonth + k] || `Slot #${m * payoutsPerMonth + k + 1}`);
       }
-    }
-  });
 
-  for (let i = 0; i < halfSharesQueue.length; i += 2) {
-    const first = halfSharesQueue[i];
-    const second = halfSharesQueue[i + 1];
-    expandedSlots.push({
-      recipientName: second ? `${first.name} + ${second.name} (50/50 Split)` : `${first.name} (Half Share)`
-    });
+      const preservedRecipients =
+        oldMonth && Array.isArray(oldMonth.recipients) && oldMonth.recipients.length === payoutsPerMonth
+          ? oldMonth.recipients
+          : defaultRecipients;
+
+      updatedSchedule.push({
+        monthNumber: m + 1,
+        calendarLabel: addMonthsToYearMonth(startMonth, m),
+        recipients: preservedRecipients,
+        payoutDelivered: oldMonth ? !!oldMonth.payoutDelivered : false,
+        payments: payments
+      });
+    }
+
+    existingBc.name = name;
+    existingBc.amountPerShare = amountPerShare;
+    existingBc.totalMonths = totalMonths;
+    existingBc.payoutsPerMonth = payoutsPerMonth;
+    existingBc.startMonth = startMonth;
+    existingBc.participants = participants;
+    existingBc.schedule = updatedSchedule;
+
+    saveState();
+    document.getElementById('modal-create').classList.add('hidden');
+    activeMonthIndex = Math.min(activeMonthIndex, totalMonths - 1);
+    renderCommitteeDetail();
+    return;
+  }
+
+  // Creating Brand New or Ongoing BC
+  let completedMonths = 0;
+  if (setupBcType === 'ongoing') {
+    const currYm = document.getElementById('bc-current-calendar-month').value;
+    completedMonths = Math.min(calculateCalendarDiffMonths(startMonth, currYm), totalMonths - 1);
   }
 
   const schedule = [];
@@ -498,10 +611,15 @@ function handleSaveCommittee() {
       payments[p.id] = isPastMonth;
     });
 
+    const monthRecipients = [];
+    for (let k = 0; k < payoutsPerMonth; k++) {
+      monthRecipients.push(expandedSlots[m * payoutsPerMonth + k] || `Slot #${m * payoutsPerMonth + k + 1}`);
+    }
+
     schedule.push({
       monthNumber: m + 1,
       calendarLabel: addMonthsToYearMonth(startMonth, m),
-      recipientName: expandedSlots[m] ? expandedSlots[m].recipientName : `Slot #${m + 1}`,
+      recipients: monthRecipients,
       payoutDelivered: isPastMonth,
       payments: payments
     });
@@ -512,6 +630,7 @@ function handleSaveCommittee() {
     name,
     amountPerShare,
     totalMonths,
+    payoutsPerMonth,
     startMonth,
     participants,
     schedule
@@ -524,7 +643,7 @@ function handleSaveCommittee() {
 }
 
 // ==========================================
-// Committee Detail & Selective WhatsApp Hub
+// Committee Detail, Manual Recipient Switch & Ledger
 // ==========================================
 function openCommitteeDetail(bcId, initialMonthIdx = null) {
   activeBcId = bcId;
@@ -542,35 +661,75 @@ function openCommitteeDetail(bcId, initialMonthIdx = null) {
   renderCommitteeDetail();
 }
 
+function getAllSelectableRecipientOptions(bc) {
+  const options = new Set();
+  bc.participants.forEach(p => {
+    if (p.shares === 0.5) {
+      options.add(`${p.name} (Half Share)`);
+    } else if (p.shares > 1) {
+      for (let s = 1; s <= Math.round(p.shares); s++) {
+        options.add(`${p.name} (Share #${s})`);
+      }
+    } else {
+      options.add(p.name);
+    }
+  });
+  buildExpandedPayoutSlots(bc.participants).forEach(label => options.add(label));
+  bc.schedule.forEach(m => (m.recipients || []).forEach(r => options.add(r)));
+  return Array.from(options);
+}
+
 function renderCommitteeDetail() {
   const bc = getActiveBc();
   if (!bc) return;
 
-  const totalPot = bc.amountPerShare * bc.totalMonths;
+  const payoutsPerMonth = bc.payoutsPerMonth || 1;
+  const singlePayout = bc.amountPerShare * bc.totalMonths;
+  const monthlyPool = singlePayout * payoutsPerMonth;
+  const endMonthLabel = addMonthsToYearMonth(bc.startMonth, bc.totalMonths - 1);
   const monthObj = bc.schedule[activeMonthIndex];
 
   document.getElementById('detail-title').textContent = bc.name;
+  document.getElementById('detail-date-range').textContent =
+    `${formatYearMonth(bc.startMonth)} → ${endMonthLabel} (${bc.totalMonths} Months • ${payoutsPerMonth} Payout/Mo)`;
   document.getElementById('detail-per-share').textContent = `PKR ${bc.amountPerShare.toLocaleString()}`;
-  document.getElementById('detail-total-pot').textContent = `PKR ${totalPot.toLocaleString()}`;
-  document.getElementById('detail-duration').textContent = `${bc.totalMonths} Months`;
+  document.getElementById('detail-single-payout').textContent = `PKR ${singlePayout.toLocaleString()}`;
+  document.getElementById('detail-total-pot').textContent = `PKR ${monthlyPool.toLocaleString()}`;
 
   const completedMonths = bc.schedule.filter(s => s.payoutDelivered).length;
   document.getElementById('detail-status-badge').textContent =
-    completedMonths === bc.totalMonths ? 'Completed' : `${completedMonths} of ${bc.totalMonths} Paid Out`;
+    completedMonths === bc.totalMonths ? 'Completed' : `${completedMonths} of ${bc.totalMonths} Months Paid Out`;
 
-  // Populate Month & Year Jump Dropdown
   const jumpSelect = document.getElementById('month-jump-select');
   jumpSelect.innerHTML = bc.schedule.map((s, idx) =>
     `<option value="${idx}" ${idx === activeMonthIndex ? 'selected' : ''}>${s.calendarLabel}</option>`
   ).join('');
 
   document.getElementById('current-month-label').textContent = `Month ${monthObj.monthNumber} of ${bc.totalMonths}`;
-
-  // Recipient Card
-  document.getElementById('month-recipient-name').textContent = monthObj.recipientName;
-  document.getElementById('month-recipient-meta').textContent =
-    `Slot #${monthObj.monthNumber} • Pool: PKR ${totalPot.toLocaleString()}`;
   document.getElementById('chk-payout-delivered').checked = monthObj.payoutDelivered;
+
+  // Render Editable Recipient Dropdowns for this Month
+  document.getElementById('recipient-tag-label').textContent =
+    payoutsPerMonth > 1
+      ? `Month Recipients (${payoutsPerMonth} × PKR ${singlePayout.toLocaleString()})`
+      : `Month Payout Recipient (PKR ${singlePayout.toLocaleString()})`;
+
+  const selectableNames = getAllSelectableRecipientOptions(bc);
+  const recipientsContainer = document.getElementById('month-recipients-list');
+  recipientsContainer.innerHTML = (monthObj.recipients || []).map((recName, slotIdx) => {
+    const optsHtml = selectableNames.map(opt =>
+      `<option value="${escapeHtml(opt)}" ${opt === recName ? 'selected' : ''}>${escapeHtml(opt)}</option>`
+    ).join('');
+
+    return `
+      <div class="recipient-slot-row">
+        <span class="recipient-slot-label">Payout #${slotIdx + 1}:</span>
+        <select class="recipient-select-inline" onchange="changeMonthRecipient(${slotIdx}, this.value)">
+          ${optsHtml}
+        </select>
+      </div>
+    `;
+  }).join('');
 
   // Collection Calculation
   let collectedAmount = 0;
@@ -580,27 +739,25 @@ function renderCommitteeDetail() {
     }
   });
 
-  const remainingAmount = totalPot - collectedAmount;
-  const pct = Math.min(100, Math.round((collectedAmount / totalPot) * 100));
+  const remainingAmount = monthlyPool - collectedAmount;
+  const pct = Math.min(100, Math.round((collectedAmount / monthlyPool) * 100));
 
   document.getElementById('collection-fraction').textContent =
-    `PKR ${collectedAmount.toLocaleString()} / PKR ${totalPot.toLocaleString()}`;
+    `PKR ${collectedAmount.toLocaleString()} / PKR ${monthlyPool.toLocaleString()}`;
   document.getElementById('collection-progress-bar').style.width = `${pct}%`;
   document.getElementById('collection-remaining-text').textContent =
     remainingAmount === 0
-      ? '100% collected! Ready to disburse payout.'
+      ? '100% collected! Ready to disburse payout(s).'
       : `PKR ${remainingAmount.toLocaleString()} pending from unpaid members`;
 
-  // Render Selective WhatsApp Unpaid Tick List
   renderUnpaidReminderHub(bc, monthObj);
 
-  // Render All Member Contributions Checklist
   const checklistEl = document.getElementById('checklist-container');
   checklistEl.innerHTML = bc.participants.map(p => {
     const isPaid = !!monthObj.payments[p.id];
     const memberDue = Math.round(bc.amountPerShare * p.shares);
     const shareTag = p.shares === 0.5
-      ? `<span class="share-badge half">0.5 Half-Share</span>`
+      ? `<span class="share-badge half">0.5 Half-Share (50%)</span>`
       : (p.shares > 1 ? `<span class="share-badge">${p.shares}x Shares</span>` : '');
 
     return `
@@ -624,6 +781,64 @@ function renderCommitteeDetail() {
   }).join('');
 }
 
+function changeMonthRecipient(slotIndex, newRecipientName) {
+  const bc = getActiveBc();
+  if (!bc) return;
+  bc.schedule[activeMonthIndex].recipients[slotIndex] = newRecipientName;
+  saveState();
+}
+
+// ==========================================
+// Full Payout Schedule Editor Modal
+// ==========================================
+function openScheduleEditorModal() {
+  const bc = getActiveBc();
+  if (!bc) return;
+  const selectableNames = getAllSelectableRecipientOptions(bc);
+  const listEl = document.getElementById('full-schedule-editor-list');
+
+  listEl.innerHTML = bc.schedule.map((mObj, mIdx) => {
+    const slotDropdowns = (mObj.recipients || []).map((recName, sIdx) => {
+      const opts = selectableNames.map(opt =>
+        `<option value="${escapeHtml(opt)}" ${opt === recName ? 'selected' : ''}>${escapeHtml(opt)}</option>`
+      ).join('');
+      return `
+        <div class="recipient-slot-row" style="margin-top:6px;">
+          <span class="recipient-slot-label">Payout #${sIdx + 1}:</span>
+          <select class="recipient-select-inline sched-bulk-select" data-midx="${mIdx}" data-sidx="${sIdx}">
+            ${opts}
+          </select>
+        </div>
+      `;
+    }).join('');
+
+    return `
+      <div class="sched-edit-card">
+        <div class="sched-edit-title">Month ${mObj.monthNumber} — ${mObj.calendarLabel}</div>
+        ${slotDropdowns}
+      </div>
+    `;
+  }).join('');
+
+  document.getElementById('modal-schedule').classList.remove('hidden');
+}
+
+function saveScheduleEditorChanges() {
+  const bc = getActiveBc();
+  if (!bc) return;
+  document.querySelectorAll('.sched-bulk-select').forEach(sel => {
+    const mIdx = parseInt(sel.dataset.midx, 10);
+    const sIdx = parseInt(sel.dataset.sidx, 10);
+    bc.schedule[mIdx].recipients[sIdx] = sel.value;
+  });
+  saveState();
+  document.getElementById('modal-schedule').classList.add('hidden');
+  renderCommitteeDetail();
+}
+
+// ==========================================
+// Selective WhatsApp Reminders (Live Today's Date)
+// ==========================================
 function renderUnpaidReminderHub(bc, monthObj) {
   const unpaidMembers = bc.participants.filter(p => !monthObj.payments[p.id]);
   const listEl = document.getElementById('unpaid-tick-list');
@@ -670,18 +885,13 @@ function toggleMemberPayment(participantId, isChecked) {
   renderCommitteeDetail();
 }
 
-// ==========================================
-// Polite & Secure WhatsApp Reminder Generator
-// ==========================================
 function sendSelectedWhatsAppReminders() {
   const bc = getActiveBc();
   if (!bc) return;
   const monthObj = bc.schedule[activeMonthIndex];
-  const tone = document.getElementById('reminder-tone-select').value;
 
   const selectedIds = Array.from(document.querySelectorAll('.wa-select-chk:checked')).map(cb => cb.value);
   const selectedMembers = bc.participants.filter(p => selectedIds.includes(p.id));
-
   if (selectedMembers.length === 0) return;
 
   const todayStr = new Date().toLocaleDateString('en-GB', {
@@ -690,11 +900,10 @@ function sendSelectedWhatsAppReminders() {
     year: 'numeric'
   });
 
-  // If 1 member is selected, open direct individual chat with their personalized greeting & amount
   if (selectedMembers.length === 1) {
     const m = selectedMembers[0];
     const due = Math.round(bc.amountPerShare * m.shares);
-    const msg = buildPoliteWhatsAppMessage(m.name, bc.name, monthObj.calendarLabel, due, m.shares, todayStr, tone);
+    const msg = buildPoliteWhatsAppMessage(m.name, bc.name, monthObj.calendarLabel, due, m.shares, todayStr);
     const url = m.phone
       ? `https://wa.me/${m.phone}?text=${encodeURIComponent(msg)}`
       : `https://wa.me/?text=${encodeURIComponent(msg)}`;
@@ -702,13 +911,11 @@ function sendSelectedWhatsAppReminders() {
     return;
   }
 
-  // If multiple members are ticked, open individual WhatsApp tabs for members with phone numbers,
-  // or build a polite group list if numbers are omitted
   const membersWithPhone = selectedMembers.filter(m => m.phone);
   if (membersWithPhone.length > 0) {
     membersWithPhone.forEach((m, index) => {
       const due = Math.round(bc.amountPerShare * m.shares);
-      const msg = buildPoliteWhatsAppMessage(m.name, bc.name, monthObj.calendarLabel, due, m.shares, todayStr, tone);
+      const msg = buildPoliteWhatsAppMessage(m.name, bc.name, monthObj.calendarLabel, due, m.shares, todayStr);
       setTimeout(() => {
         window.open(`https://wa.me/${m.phone}?text=${encodeURIComponent(msg)}`, '_blank');
       }, index * 450);
@@ -719,23 +926,18 @@ function sendSelectedWhatsAppReminders() {
       return `• ${m.name}: *PKR ${due.toLocaleString()}*`;
     }).join('\n');
 
-    const groupMsg = `Assalam-o-Alaikum everyone,\nDate: ${todayStr}\n\nHope you are doing well. This is a gentle reminder regarding your monthly contribution for *${bc.name}* (${monthObj.calendarLabel}).\n\n*Pending Contributions:*\n${lines}\n\nKindly share your contribution at your convenience so we can settle this month's payout smoothly. JazakAllah & thank you!`;
+    const groupMsg = `Assalam-o-Alaikum everyone,\nDate: ${todayStr}\n\nHope you are doing well. This is a polite reminder regarding your monthly contribution for *${bc.name}* (${monthObj.calendarLabel}).\n\n*Pending Contributions:*\n${lines}\n\nKindly transfer your share at your convenience so we can settle this month's payout smoothly. JazakAllah & thank you!`;
     window.open(`https://wa.me/?text=${encodeURIComponent(groupMsg)}`, '_blank');
   }
 }
 
-function buildPoliteWhatsAppMessage(memberName, bcName, monthLabel, amount, shares, todayStr, tone) {
-  const opener = tone === '1st'
-    ? `Assalam-o-Alaikum *${memberName}*,\nDate: ${todayStr}\n\nHope you are having a wonderful day! This is a friendly 1st-of-the-month reminder for your *${bcName}* committee contribution.`
-    : `Assalam-o-Alaikum *${memberName}*,\nDate: ${todayStr}\n\nHope you are doing well. Just a gentle follow-up reminder regarding your *${bcName}* contribution for this month.`;
-
+function buildPoliteWhatsAppMessage(memberName, bcName, monthLabel, amount, shares, todayStr) {
   const shareText = shares === 0.5 ? '0.5 Share (Half-Share Split)' : `${shares} Share(s)`;
-
-  return `${opener}\n\n• *Committee:* ${bcName}\n• *Month:* ${monthLabel}\n• *Allocation:* ${shareText}\n• *Contribution Due:* *PKR ${amount.toLocaleString()}*\n\nWhenever convenient, please transfer your share and send a confirmation receipt. Thank you so much for your cooperation!`;
+  return `Assalam-o-Alaikum *${memberName}*,\nDate: ${todayStr}\n\nHope you are doing well. This is a polite reminder regarding your *${bcName}* committee contribution for *${monthLabel}*.\n\n• *Committee:* ${bcName}\n• *Month:* ${monthLabel}\n• *Allocation:* ${shareText}\n• *Contribution Due:* *PKR ${amount.toLocaleString()}*\n\nWhenever convenient, please transfer your share and share the confirmation receipt. Thank you so much for your cooperation!`;
 }
 
 // ==========================================
-// Smart Planner (Supports 0.5 Half Shares)
+// Smart Planner (Supports Multi-Payout & 0.5 Half Shares)
 // ==========================================
 function runSmartPlanner() {
   const mode = document.getElementById('planner-mode').value;
@@ -744,19 +946,22 @@ function runSmartPlanner() {
 
   if (mode === 'known_installment') {
     const inst = parseInt(document.getElementById('plan-inst-amount').value, 10) || 0;
-    const months = parseInt(document.getElementById('plan-inst-months').value, 10) || 0;
+    const totalSlots = parseInt(document.getElementById('plan-inst-slots').value, 10) || 0;
+    const payoutsPerMonth = parseInt(document.getElementById('plan-inst-payouts').value, 10) || 1;
     const myShares = parseFloat(document.getElementById('plan-inst-myshares').value) || 1;
 
-    const fullPot = inst * months;
+    const months = Math.max(1, Math.round(totalSlots / payoutsPerMonth));
+    const singlePayout = inst * months;
+    const monthlyCollection = singlePayout * payoutsPerMonth;
     const myMonthly = Math.round(inst * myShares);
-    const myTotalReturn = Math.round(fullPot * myShares);
+    const myReturn = Math.round(singlePayout * myShares);
 
     cardsHtml = `
       <div class="plan-suggestion-card">
-        <h4>${months}-Month Plan (${myShares === 0.5 ? 'Half-Share Split' : myShares + ' Share'})</h4>
-        <p>Full Share: <strong>PKR ${inst.toLocaleString()}/month</strong> • Full Monthly Pool: <strong>PKR ${fullPot.toLocaleString()}</strong>.</p>
-        <p>With <strong>${myShares} share</strong>, you contribute <strong>PKR ${myMonthly.toLocaleString()}/month</strong> and receive <strong>PKR ${myTotalReturn.toLocaleString()}</strong> when your turn arrives.</p>
-        <button class="btn-primary btn-sm" onclick="applySuggestedPlan(${inst}, ${months})">Use This Plan</button>
+        <h4>${months}-Month Plan (${payoutsPerMonth} Payout${payoutsPerMonth > 1 ? 's' : ''}/Month)</h4>
+        <p>Total Shares: <strong>${totalSlots}</strong> • Monthly Pool Collected: <strong>PKR ${monthlyCollection.toLocaleString()}</strong> • Each Winner Receives: <strong>PKR ${singlePayout.toLocaleString()}</strong>.</p>
+        <p>With <strong>${myShares} share</strong>, you pay <strong>PKR ${myMonthly.toLocaleString()}/month</strong> and receive <strong>PKR ${myReturn.toLocaleString()}</strong>.</p>
+        <button class="btn-primary btn-sm" onclick="applySuggestedPlan(${inst}, ${months}, ${payoutsPerMonth})">Use This Plan</button>
       </div>
     `;
   } else if (mode === 'known_target') {
@@ -766,14 +971,14 @@ function runSmartPlanner() {
 
     cardsHtml = `
       <div class="plan-suggestion-card">
-        <h4>Full Share Option: ${months} Months × PKR ${exactShare.toLocaleString()}</h4>
-        <p><strong>${months} members</strong> pay <strong>PKR ${exactShare.toLocaleString()}/month</strong> to receive <strong>PKR ${target.toLocaleString()}</strong>.</p>
-        <button class="btn-primary btn-sm" onclick="applySuggestedPlan(${exactShare}, ${months})">Use Full-Share Plan</button>
+        <h4>1 Payout/Month: ${months} Slots × PKR ${exactShare.toLocaleString()}</h4>
+        <p>Collects <strong>PKR ${target.toLocaleString()}/month</strong> for 1 winner each month.</p>
+        <button class="btn-primary btn-sm" onclick="applySuggestedPlan(${exactShare}, ${months}, 1)">Use 1-Payout Plan</button>
       </div>
       <div class="plan-suggestion-card">
-        <h4>Half-Share Split Option: 2 Members Share 1 Slot</h4>
-        <p>Keep full share at <strong>PKR ${exactShare.toLocaleString()}</strong>, and let two members pay <strong>PKR ${Math.round(exactShare / 2).toLocaleString()}/month</strong> each to split the <strong>PKR ${target.toLocaleString()}</strong> payout 50/50.</p>
-        <button class="btn-secondary btn-sm" onclick="applySuggestedPlan(${exactShare}, ${months})">Setup Split Plan</button>
+        <h4>2 Payouts/Month: ${months * 2} Slots × PKR ${exactShare.toLocaleString()}</h4>
+        <p>Collects <strong>PKR ${(target * 2).toLocaleString()}/month</strong> so <strong>2 members receive PKR ${target.toLocaleString()} each</strong> every month over ${months} months.</p>
+        <button class="btn-secondary btn-sm" onclick="applySuggestedPlan(${exactShare}, ${months}, 2)">Use 2-Payout Plan</button>
       </div>
     `;
   } else if (mode === 'known_budget') {
@@ -784,14 +989,14 @@ function runSmartPlanner() {
 
     cardsHtml = `
       <div class="plan-suggestion-card">
-        <h4>Option 1: Standard 1 Share @ PKR ${budget.toLocaleString()}/month</h4>
+        <h4>Standard 1 Share @ PKR ${budget.toLocaleString()}/month</h4>
         <p>Run for <strong>${neededMonths} months</strong>. You pay <strong>PKR ${budget.toLocaleString()}/month</strong> and receive <strong>PKR ${exactPot.toLocaleString()}</strong>.</p>
-        <button class="btn-primary btn-sm" onclick="applySuggestedPlan(${budget}, ${neededMonths})">Use 1-Share Plan</button>
+        <button class="btn-primary btn-sm" onclick="applySuggestedPlan(${budget}, ${neededMonths}, 1)">Use 1-Share Plan</button>
       </div>
       <div class="plan-suggestion-card">
-        <h4>Option 2: 0.5 Half-Share in a PKR ${(budget * 2).toLocaleString()} BC</h4>
-        <p>Join a <strong>${neededMonths}-month</strong> committee where 1 full share is <strong>PKR ${(budget * 2).toLocaleString()}</strong> (pool PKR ${(exactPot * 2).toLocaleString()}). You take <strong>0.5 Share</strong>, paying <strong>PKR ${budget.toLocaleString()}/month</strong> and receiving <strong>PKR ${exactPot.toLocaleString()}</strong>.</p>
-        <button class="btn-secondary btn-sm" onclick="applySuggestedPlan(${budget * 2}, ${neededMonths})">Use Half-Share Plan</button>
+        <h4>0.5 Half-Share Split in a PKR ${(budget * 2).toLocaleString()} BC</h4>
+        <p>Join a <strong>${neededMonths}-month</strong> BC where 1 full share is <strong>PKR ${(budget * 2).toLocaleString()}</strong>. You take <strong>0.5 Share</strong> (PKR ${budget.toLocaleString()}/month) and receive <strong>PKR ${exactPot.toLocaleString()}</strong>.</p>
+        <button class="btn-secondary btn-sm" onclick="applySuggestedPlan(${budget * 2}, ${neededMonths}, 1)">Use Half-Share Plan</button>
       </div>
     `;
   }
@@ -799,8 +1004,8 @@ function runSmartPlanner() {
   resultsEl.innerHTML = cardsHtml;
 }
 
-function applySuggestedPlan(amount, months) {
-  openCreateModal({ amount, months });
+function applySuggestedPlan(amount, months, payoutsPerMonth = 1) {
+  openCreateOrEditModal(null, { amount, months, payoutsPerMonth });
 }
 
 // ==========================================
@@ -814,6 +1019,7 @@ function formatYearMonth(ym) {
 }
 
 function addMonthsToYearMonth(ym, offset) {
+  if (!ym) return '';
   const [y, m] = ym.split('-').map(Number);
   const d = new Date(y, m - 1 + offset, 1);
   return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
