@@ -20,7 +20,6 @@
       <h1 id="welcome-heading">Welcome to CommitteeVault</h1>
       <p id="welcome-subtext">Your private, offline-first digital ledger for rotating savings committees (BC).</p>
 
-      <!-- First-Time Setup Form -->
       <div id="onboarding-form">
         <div class="input-col">
           <label class="form-label">Your Name / Organizer Title</label>
@@ -33,7 +32,6 @@
         <button class="btn-primary btn-full" id="btn-complete-onboarding">Get Started →</button>
       </div>
 
-      <!-- Returning User PIN Unlock Form -->
       <div id="pin-unlock-form" class="hidden">
         <div class="input-col">
           <label class="form-label">Enter Your 4-Digit Security PIN</label>
@@ -74,7 +72,7 @@
   <!-- Main Content Container -->
   <main class="main-container">
 
-    <!-- VIEW 1: DASHBOARD (ALL COMMITTEES) -->
+    <!-- VIEW 1: DASHBOARD -->
     <section id="view-dashboard" class="view active">
       <div class="summary-banner">
         <div class="stat-box">
@@ -83,7 +81,7 @@
         </div>
         <div class="stat-divider"></div>
         <div class="stat-box">
-          <span class="stat-label">Total Monthly Pool</span>
+          <span class="stat-label">Total Monthly Collection</span>
           <strong class="stat-value" id="dash-monthly-commitment">PKR 0</strong>
         </div>
       </div>
@@ -93,22 +91,27 @@
         <button class="btn-primary btn-sm" id="btn-open-create">+ New BC</button>
       </div>
 
-      <div id="committee-list" class="committee-grid">
-        <!-- Populated dynamically via JS -->
-      </div>
+      <div id="committee-list" class="committee-grid"></div>
     </section>
 
     <!-- VIEW 2: COMMITTEE DETAIL & MONTHLY LEDGER -->
     <section id="view-detail" class="view">
-      <button class="btn-back" id="btn-back-dash">← Back to Committees</button>
+      <div class="detail-top-bar">
+        <button class="btn-back" id="btn-back-dash">← Back</button>
+        <div class="detail-top-actions">
+          <button class="btn-secondary btn-sm" id="btn-open-schedule-editor">Payout Order</button>
+          <button class="btn-secondary btn-sm" id="btn-edit-bc">Edit BC</button>
+          <button class="btn-danger-ghost" id="btn-delete-bc">Delete</button>
+        </div>
+      </div>
 
       <div class="detail-hero-card">
         <div class="detail-hero-top">
           <div>
             <span class="badge-pill" id="detail-status-badge">Active</span>
             <h2 id="detail-title">Committee Name</h2>
+            <p class="hero-date-range" id="detail-date-range">Start — End</p>
           </div>
-          <button class="btn-danger-ghost" id="btn-delete-bc" title="Delete Committee">Delete</button>
         </div>
 
         <div class="detail-metrics">
@@ -117,12 +120,12 @@
             <strong id="detail-per-share">PKR 0</strong>
           </div>
           <div>
-            <span>Monthly Pool</span>
-            <strong id="detail-total-pot">PKR 0</strong>
+            <span>Single Payout</span>
+            <strong id="detail-single-payout">PKR 0</strong>
           </div>
           <div>
-            <span>Duration</span>
-            <strong id="detail-duration">0 Months</strong>
+            <span>Monthly Pool</span>
+            <strong id="detail-total-pot">PKR 0</strong>
           </div>
         </div>
       </div>
@@ -137,18 +140,18 @@
         <button class="btn-nav-arrow" id="btn-next-month">›</button>
       </div>
 
-      <!-- Recipient Card for Selected Month -->
+      <!-- Recipient Card(s) for Selected Month — Supports 1 or Multiple Payouts + Manual Edit -->
       <div class="recipient-card">
-        <div class="recipient-info">
-          <span class="recipient-tag">Month Payout Recipient</span>
-          <h3 id="month-recipient-name">Participant Name</h3>
-          <p id="month-recipient-meta">Slot #1 • Receiving PKR 25,000</p>
-        </div>
-        <div class="recipient-action">
+        <div class="recipient-header-row">
+          <span class="recipient-tag" id="recipient-tag-label">Month Payout Recipient</span>
           <label class="payout-toggle">
             <input type="checkbox" id="chk-payout-delivered" />
-            <span class="toggle-text">Payout Delivered</span>
+            <span>Payout Delivered</span>
           </label>
+        </div>
+
+        <div id="month-recipients-list" class="month-recipients-list">
+          <!-- Populated dynamically with recipient dropdowns so user can manually change who gets this month's BC -->
         </div>
       </div>
 
@@ -169,18 +172,11 @@
         <div class="reminder-hub-header">
           <div>
             <strong>Pending Contributions — WhatsApp Reminders</strong>
-            <span id="unpaid-summary-label">Select members below to send a polite reminder</span>
+            <span id="unpaid-summary-label">Tick members below to send a polite reminder with today's date</span>
           </div>
-          <select id="reminder-tone-select" class="tone-select">
-            <option value="1st">1st of Month (Gentle)</option>
-            <option value="5th">5th of Month (Follow-Up)</option>
-          </select>
         </div>
 
-        <!-- Checkboxes for Unpaid Members -->
-        <div id="unpaid-tick-list" class="unpaid-tick-list">
-          <!-- Dynamically populated with unpaid members & checkboxes -->
-        </div>
+        <div id="unpaid-tick-list" class="unpaid-tick-list"></div>
 
         <button class="btn-whatsapp-solid btn-full" id="btn-send-selected-wa">
           Send WhatsApp Reminder to Selected (0)
@@ -192,27 +188,24 @@
         <h3>All Member Contributions</h3>
         <span class="hint-text">Tick when payment received</span>
       </div>
-      <div id="checklist-container" class="checklist-list">
-        <!-- Populated dynamically -->
-      </div>
+      <div id="checklist-container" class="checklist-list"></div>
     </section>
 
     <!-- VIEW 3: SMART PLANNER & SUGGESTION ENGINE -->
     <section id="view-planner" class="view">
       <div class="planner-header">
         <h2>BC Smart Planner</h2>
-        <p>Plan full shares or half-share splits (e.g., 5,000 each in a 10,000 BC).</p>
+        <p>Calculate single payouts, double-payout pools, or half-share splits (5,000 + 5,000).</p>
       </div>
 
       <div class="card-surface">
         <label class="form-label">What do you already know?</label>
         <select id="planner-mode" class="form-input">
-          <option value="known_installment">I know Monthly Share Amount & Months</option>
-          <option value="known_target">I know Target Lump-Sum Payout Needed</option>
+          <option value="known_installment">I know Monthly Share, Total Slots & Payouts/Month</option>
+          <option value="known_target">I know Target Payout Needed</option>
           <option value="known_budget">I have a Monthly Budget (Full or Half Share)</option>
         </select>
 
-        <!-- Mode A Inputs -->
         <div id="planner-inputs-installment" class="planner-group">
           <div class="input-row">
             <div class="input-col">
@@ -220,35 +213,43 @@
               <input type="number" id="plan-inst-amount" class="form-input" value="10000" min="100" />
             </div>
             <div class="input-col">
-              <label class="form-label">Total Months / Slots</label>
-              <input type="number" id="plan-inst-months" class="form-input" value="10" min="2" max="60" />
+              <label class="form-label">Total Shares / Slots</label>
+              <input type="number" id="plan-inst-slots" class="form-input" value="22" min="2" max="100" />
             </div>
           </div>
-          <div class="input-col">
-            <label class="form-label">Your Share Allocation</label>
-            <select id="plan-inst-myshares" class="form-input">
-              <option value="0.5">0.5 Share (Half-Share Split)</option>
-              <option value="1" selected>1.0 Share (Standard Single)</option>
-              <option value="2">2.0 Shares (Double)</option>
-            </select>
+          <div class="input-row">
+            <div class="input-col">
+              <label class="form-label">Payouts Given Per Month</label>
+              <select id="plan-inst-payouts" class="form-input">
+                <option value="1">1 Payout / Month</option>
+                <option value="2" selected>2 Payouts / Month (Double Pool)</option>
+                <option value="3">3 Payouts / Month</option>
+              </select>
+            </div>
+            <div class="input-col">
+              <label class="form-label">Your Share Allocation</label>
+              <select id="plan-inst-myshares" class="form-input">
+                <option value="0.5">0.5 Share (Half-Share Split)</option>
+                <option value="1" selected>1.0 Share (Standard Single)</option>
+                <option value="2">2.0 Shares (Double)</option>
+              </select>
+            </div>
           </div>
         </div>
 
-        <!-- Mode B Inputs -->
         <div id="planner-inputs-target" class="planner-group hidden">
           <div class="input-row">
             <div class="input-col">
-              <label class="form-label">Target Lump Sum (PKR)</label>
-              <input type="number" id="plan-targ-amount" class="form-input" value="100000" min="1000" />
+              <label class="form-label">Single Payout Needed (PKR)</label>
+              <input type="number" id="plan-targ-amount" class="form-input" value="110000" min="1000" />
             </div>
             <div class="input-col">
               <label class="form-label">Duration (Months)</label>
-              <input type="number" id="plan-targ-months" class="form-input" value="10" min="2" max="60" />
+              <input type="number" id="plan-targ-months" class="form-input" value="11" min="2" max="60" />
             </div>
           </div>
         </div>
 
-        <!-- Mode C Inputs -->
         <div id="planner-inputs-budget" class="planner-group hidden">
           <div class="input-row">
             <div class="input-col">
@@ -257,7 +258,7 @@
             </div>
             <div class="input-col">
               <label class="form-label">Target Payout Needed</label>
-              <input type="number" id="plan-budg-target" class="form-input" value="50000" min="1000" />
+              <input type="number" id="plan-budg-target" class="form-input" value="55000" min="1000" />
             </div>
           </div>
         </div>
@@ -286,24 +287,26 @@
     </button>
   </nav>
 
-  <!-- MODAL: CREATE NEW OR ONGOING COMMITTEE -->
+  <!-- MODAL 1: CREATE OR EDIT COMMITTEE -->
   <div id="modal-create" class="modal-backdrop hidden">
     <div class="modal-sheet">
       <div class="modal-header">
-        <h3>Setup Committee (BC)</h3>
+        <h3 id="modal-create-title">Setup Committee (BC)</h3>
         <button class="btn-close" id="btn-close-create">×</button>
       </div>
 
       <div class="modal-body">
-        <label class="form-label">Committee Status</label>
-        <div class="segmented-control">
-          <button type="button" class="seg-btn active" data-bc-type="new">Brand New BC</button>
-          <button type="button" class="seg-btn" data-bc-type="ongoing">Already Running (Calendar Pick)</button>
+        <div id="bc-status-toggle-wrap">
+          <label class="form-label">Committee Status</label>
+          <div class="segmented-control">
+            <button type="button" class="seg-btn active" data-bc-type="new">Brand New BC</button>
+            <button type="button" class="seg-btn" data-bc-type="ongoing">Already Running (Calendar Pick)</button>
+          </div>
         </div>
 
         <div class="input-col">
           <label class="form-label">Committee Title</label>
-          <input type="text" id="bc-name" class="form-input" placeholder="e.g., Family 100k BC or Office Savings" />
+          <input type="text" id="bc-name" class="form-input" placeholder="e.g., 110k Double-Payout BC" />
         </div>
 
         <div class="input-row">
@@ -312,37 +315,56 @@
             <input type="number" id="bc-amount" class="form-input" value="10000" min="100" />
           </div>
           <div class="input-col">
-            <label class="form-label">Total Months / Slots</label>
-            <input type="number" id="bc-months" class="form-input" value="10" min="2" max="60" />
+            <label class="form-label">Duration (Total Months)</label>
+            <input type="number" id="bc-months" class="form-input" value="11" min="1" max="60" />
           </div>
         </div>
 
-        <!-- Calendar Pickers (No Manual Month Counting!) -->
         <div class="input-row">
           <div class="input-col">
-            <label class="form-label">BC Start Month & Year</label>
+            <label class="form-label">Payouts Per Month</label>
+            <select id="bc-payouts-per-month" class="form-input">
+              <option value="1" selected>1 Person / Month (Standard)</option>
+              <option value="2">2 People / Month (Double Collection)</option>
+              <option value="3">3 People / Month (Triple Collection)</option>
+            </select>
+          </div>
+          <div class="input-col">
+            <label class="form-label">Start Month & Year</label>
             <input type="month" id="bc-start-month" class="form-input" />
           </div>
+        </div>
+
+        <div class="input-row">
+          <div class="input-col">
+            <label class="form-label">Ending Month & Year (Auto)</label>
+            <input type="text" id="bc-end-month-display" class="form-input readonly-input" readonly />
+          </div>
           <div class="input-col" id="ongoing-calendar-group" style="display:none;">
-            <label class="form-label">Current Active Month & Year</label>
+            <label class="form-label">Current Active Month</label>
             <input type="month" id="bc-current-calendar-month" class="form-input" />
           </div>
         </div>
 
-        <div id="auto-calc-months-note" class="auto-month-pill hidden">
-          Calendar detected: <strong>0 months</strong> already completed.
+        <div id="auto-calc-months-note" class="auto-month-pill hidden"></div>
+
+        <!-- Live Financial Summary Box -->
+        <div class="pot-preview-card">
+          <div class="pot-preview-row">
+            <span>Single Payout (Per Winner):</span>
+            <strong id="setup-single-payout-preview">PKR 110,000</strong>
+          </div>
+          <div class="pot-preview-row">
+            <span>Total Collected Each Month:</span>
+            <strong id="setup-pot-preview">PKR 220,000</strong>
+          </div>
         </div>
 
-        <div class="pot-preview-banner">
-          <span>Full Monthly Payout Pool:</span>
-          <strong id="setup-pot-preview">PKR 100,000</strong>
-        </div>
-
-        <!-- Participants & Half/Multiple Shares -->
+        <!-- Participants & Share Splits -->
         <div class="participants-setup-header">
           <div>
-            <label class="form-label" style="margin:0;">Participants & Share Splits</label>
-            <span class="hint-text">Use <strong>0.5 Share</strong> when two members split 1 BC (e.g., 5,000 + 5,000 = 10,000)</span>
+            <label class="form-label" style="margin:0;">Participants & Share Allocation</label>
+            <span class="hint-text">Pick <strong>0.5 Share</strong> if two people split 1 BC (e.g., 5,000 + 5,000 = 10,000)</span>
           </div>
           <button type="button" class="btn-secondary btn-sm" id="btn-add-participant">+ Add Member</button>
         </div>
@@ -350,7 +372,7 @@
         <div id="participant-builder-list" class="participant-builder-list"></div>
 
         <div class="slot-counter-bar" id="slot-counter-bar">
-          Assigned Slots: <strong>0</strong> / <strong>10</strong>
+          Assigned Shares: <strong>0</strong> / <strong>11</strong>
         </div>
       </div>
 
@@ -360,7 +382,24 @@
     </div>
   </div>
 
-  <!-- MODAL: PROFILE, SECURITY & BACKUP -->
+  <!-- MODAL 2: FULL PAYOUT SCHEDULE EDITOR -->
+  <div id="modal-schedule" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>Edit Monthly Payout Order</h3>
+        <button class="btn-close" id="btn-close-schedule">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="hint-text" style="margin-bottom:12px;">Manually select which member(s) will receive the committee payout in each month.</p>
+        <div id="full-schedule-editor-list" class="schedule-editor-list"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-primary btn-full" id="btn-save-schedule">Save Payout Schedule</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: PROFILE, SECURITY & BACKUP -->
   <div id="modal-backup" class="modal-backdrop hidden">
     <div class="modal-sheet">
       <div class="modal-header">
