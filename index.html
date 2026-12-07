@@ -13,20 +13,62 @@
 </head>
 <body>
 
+  <!-- SCREEN 0: WELCOME / ONBOARDING & PIN LOCK -->
+  <div id="welcome-screen" class="welcome-overlay hidden">
+    <div class="welcome-card">
+      <div class="welcome-logo">CV</div>
+      <h1 id="welcome-heading">Welcome to CommitteeVault</h1>
+      <p id="welcome-subtext">Your private, offline-first digital ledger for rotating savings committees (BC).</p>
+
+      <!-- First-Time Setup Form -->
+      <div id="onboarding-form">
+        <div class="input-col">
+          <label class="form-label">Your Name / Organizer Title</label>
+          <input type="text" id="setup-username" class="form-input" placeholder="e.g., Usman Siddiqui" />
+        </div>
+        <div class="input-col">
+          <label class="form-label">4-Digit Privacy PIN (Optional)</label>
+          <input type="password" id="setup-pin" class="form-input" maxlength="4" inputmode="numeric" placeholder="Leave blank for instant access" />
+        </div>
+        <button class="btn-primary btn-full" id="btn-complete-onboarding">Get Started →</button>
+      </div>
+
+      <!-- Returning User PIN Unlock Form -->
+      <div id="pin-unlock-form" class="hidden">
+        <div class="input-col">
+          <label class="form-label">Enter Your 4-Digit Security PIN</label>
+          <input type="password" id="unlock-pin-input" class="form-input pin-box" maxlength="4" inputmode="numeric" placeholder="••••" />
+        </div>
+        <button class="btn-primary btn-full" id="btn-unlock-app">Unlock Ledger</button>
+      </div>
+
+      <div class="security-note">
+        🔒 100% Private & Local: Your member contacts and financial records stay exclusively on your device. WhatsApp opens directly via official encrypted links.
+      </div>
+    </div>
+  </div>
+
   <!-- Top App Bar -->
   <header class="app-header">
     <div class="header-left">
       <div class="logo-badge">CV</div>
       <div>
-        <h1 class="app-title">CommitteeVault</h1>
+        <h1 class="app-title" id="header-greeting">Welcome</h1>
         <p class="app-subtitle" id="header-date">Active BC Ledger</p>
       </div>
     </div>
-    <button class="btn-icon" id="btn-backup" title="Export / Restore Data">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
-      </svg>
-    </button>
+    <div class="header-actions">
+      <button class="btn-icon" id="btn-lock-now" title="Lock App" style="display:none;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+      </button>
+      <button class="btn-icon" id="btn-backup" title="Profile, Security & Backup">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
+    </div>
   </header>
 
   <!-- Main Content Container -->
@@ -41,7 +83,7 @@
         </div>
         <div class="stat-divider"></div>
         <div class="stat-box">
-          <span class="stat-label">Your Monthly Commitment</span>
+          <span class="stat-label">Total Monthly Pool</span>
           <strong class="stat-value" id="dash-monthly-commitment">PKR 0</strong>
         </div>
       </div>
@@ -71,11 +113,11 @@
 
         <div class="detail-metrics">
           <div>
-            <span>Monthly / Share</span>
+            <span>1 Full Share</span>
             <strong id="detail-per-share">PKR 0</strong>
           </div>
           <div>
-            <span>Total Payout</span>
+            <span>Monthly Pool</span>
             <strong id="detail-total-pot">PKR 0</strong>
           </div>
           <div>
@@ -85,12 +127,12 @@
         </div>
       </div>
 
-      <!-- Month Selector Strip -->
+      <!-- Calendar Month Jump & Arrow Navigation -->
       <div class="month-nav-bar">
         <button class="btn-nav-arrow" id="btn-prev-month">‹</button>
         <div class="month-info">
           <span class="month-label" id="current-month-label">Month 1 of 10</span>
-          <strong class="month-calendar-name" id="current-calendar-month">December 2026</strong>
+          <select id="month-jump-select" class="month-jump-dropdown" title="Jump to Month & Year"></select>
         </div>
         <button class="btn-nav-arrow" id="btn-next-month">›</button>
       </div>
@@ -122,22 +164,33 @@
         <p class="collection-subtext" id="collection-remaining-text">PKR 0 remaining from unpaid members</p>
       </div>
 
-      <!-- Bulk WhatsApp Reminder Action Bar -->
-      <div class="reminder-bar">
-        <div class="reminder-text">
-          <strong>WhatsApp Reminders</strong>
-          <span>Send gentle payment alerts to unpaid members</span>
+      <!-- SELECTIVE WHATSAPP REMINDER HUB -->
+      <div class="reminder-hub-card" id="reminder-hub-card">
+        <div class="reminder-hub-header">
+          <div>
+            <strong>Pending Contributions — WhatsApp Reminders</strong>
+            <span id="unpaid-summary-label">Select members below to send a polite reminder</span>
+          </div>
+          <select id="reminder-tone-select" class="tone-select">
+            <option value="1st">1st of Month (Gentle)</option>
+            <option value="5th">5th of Month (Follow-Up)</option>
+          </select>
         </div>
-        <div class="reminder-buttons">
-          <button class="btn-whatsapp-outline" id="btn-remind-1st">1st of Month</button>
-          <button class="btn-whatsapp-solid" id="btn-remind-5th">5th Final Notice</button>
+
+        <!-- Checkboxes for Unpaid Members -->
+        <div id="unpaid-tick-list" class="unpaid-tick-list">
+          <!-- Dynamically populated with unpaid members & checkboxes -->
         </div>
+
+        <button class="btn-whatsapp-solid btn-full" id="btn-send-selected-wa">
+          Send WhatsApp Reminder to Selected (0)
+        </button>
       </div>
 
-      <!-- Checklist of Participants for Selected Month -->
+      <!-- Full Checklist of All Participants -->
       <div class="section-header">
-        <h3>Member Contributions</h3>
-        <span class="hint-text">Tap checkbox when paid</span>
+        <h3>All Member Contributions</h3>
+        <span class="hint-text">Tick when payment received</span>
       </div>
       <div id="checklist-container" class="checklist-list">
         <!-- Populated dynamically -->
@@ -148,32 +201,36 @@
     <section id="view-planner" class="view">
       <div class="planner-header">
         <h2>BC Smart Planner</h2>
-        <p>Calculate exact payouts, monthly installments, or reverse-engineer a committee plan.</p>
+        <p>Plan full shares or half-share splits (e.g., 5,000 each in a 10,000 BC).</p>
       </div>
 
       <div class="card-surface">
         <label class="form-label">What do you already know?</label>
         <select id="planner-mode" class="form-input">
-          <option value="known_installment">I know Monthly Contribution & Participants</option>
+          <option value="known_installment">I know Monthly Share Amount & Months</option>
           <option value="known_target">I know Target Lump-Sum Payout Needed</option>
-          <option value="known_budget">I have a Max Monthly Budget & Target Payout</option>
+          <option value="known_budget">I have a Monthly Budget (Full or Half Share)</option>
         </select>
 
         <!-- Mode A Inputs -->
         <div id="planner-inputs-installment" class="planner-group">
           <div class="input-row">
             <div class="input-col">
-              <label class="form-label">Per Share / Month (PKR)</label>
-              <input type="number" id="plan-inst-amount" class="form-input" value="2500" min="100" />
+              <label class="form-label">1 Full Share / Month (PKR)</label>
+              <input type="number" id="plan-inst-amount" class="form-input" value="10000" min="100" />
             </div>
             <div class="input-col">
-              <label class="form-label">Total Shares / Months</label>
+              <label class="form-label">Total Months / Slots</label>
               <input type="number" id="plan-inst-months" class="form-input" value="10" min="2" max="60" />
             </div>
           </div>
           <div class="input-col">
-            <label class="form-label">How many shares will YOU take?</label>
-            <input type="number" id="plan-inst-myshares" class="form-input" value="1" min="1" max="10" />
+            <label class="form-label">Your Share Allocation</label>
+            <select id="plan-inst-myshares" class="form-input">
+              <option value="0.5">0.5 Share (Half-Share Split)</option>
+              <option value="1" selected>1.0 Share (Standard Single)</option>
+              <option value="2">2.0 Shares (Double)</option>
+            </select>
           </div>
         </div>
 
@@ -185,7 +242,7 @@
               <input type="number" id="plan-targ-amount" class="form-input" value="100000" min="1000" />
             </div>
             <div class="input-col">
-              <label class="form-label">Preferred Duration (Months)</label>
+              <label class="form-label">Duration (Months)</label>
               <input type="number" id="plan-targ-months" class="form-input" value="10" min="2" max="60" />
             </div>
           </div>
@@ -200,7 +257,7 @@
             </div>
             <div class="input-col">
               <label class="form-label">Target Payout Needed</label>
-              <input type="number" id="plan-budg-target" class="form-input" value="60000" min="1000" />
+              <input type="number" id="plan-budg-target" class="form-input" value="50000" min="1000" />
             </div>
           </div>
         </div>
@@ -208,9 +265,7 @@
         <button class="btn-primary btn-full" id="btn-calculate-plan">Generate Recommended Plans</button>
       </div>
 
-      <div id="planner-results" class="planner-results-box">
-        <!-- Smart suggestions rendered here -->
-      </div>
+      <div id="planner-results" class="planner-results-box"></div>
     </section>
 
   </main>
@@ -240,22 +295,21 @@
       </div>
 
       <div class="modal-body">
-        <!-- Step 1: Committee Status (New vs Ongoing) -->
         <label class="form-label">Committee Status</label>
         <div class="segmented-control">
           <button type="button" class="seg-btn active" data-bc-type="new">Brand New BC</button>
-          <button type="button" class="seg-btn" data-bc-type="ongoing">Already Running (Ongoing)</button>
+          <button type="button" class="seg-btn" data-bc-type="ongoing">Already Running (Calendar Pick)</button>
         </div>
 
         <div class="input-col">
           <label class="form-label">Committee Title</label>
-          <input type="text" id="bc-name" class="form-input" placeholder="e.g., Family Gold BC or Office 50k" />
+          <input type="text" id="bc-name" class="form-input" placeholder="e.g., Family 100k BC or Office Savings" />
         </div>
 
         <div class="input-row">
           <div class="input-col">
-            <label class="form-label">Monthly / Share (PKR)</label>
-            <input type="number" id="bc-amount" class="form-input" value="2500" min="100" />
+            <label class="form-label">1 Full Share / Month (PKR)</label>
+            <input type="number" id="bc-amount" class="form-input" value="10000" min="100" />
           </div>
           <div class="input-col">
             <label class="form-label">Total Months / Slots</label>
@@ -263,34 +317,37 @@
           </div>
         </div>
 
+        <!-- Calendar Pickers (No Manual Month Counting!) -->
         <div class="input-row">
           <div class="input-col">
-            <label class="form-label">Start Month & Year</label>
+            <label class="form-label">BC Start Month & Year</label>
             <input type="month" id="bc-start-month" class="form-input" />
           </div>
-          <div class="input-col" id="ongoing-months-group" style="display:none;">
-            <label class="form-label">Months Completed</label>
-            <input type="number" id="bc-completed-months" class="form-input" value="1" min="1" max="59" />
+          <div class="input-col" id="ongoing-calendar-group" style="display:none;">
+            <label class="form-label">Current Active Month & Year</label>
+            <input type="month" id="bc-current-calendar-month" class="form-input" />
           </div>
+        </div>
+
+        <div id="auto-calc-months-note" class="auto-month-pill hidden">
+          Calendar detected: <strong>0 months</strong> already completed.
         </div>
 
         <div class="pot-preview-banner">
-          <span>Monthly Payout Pool:</span>
-          <strong id="setup-pot-preview">PKR 25,000</strong>
+          <span>Full Monthly Payout Pool:</span>
+          <strong id="setup-pot-preview">PKR 100,000</strong>
         </div>
 
-        <!-- Step 2: Participants & Multiple Shares -->
+        <!-- Participants & Half/Multiple Shares -->
         <div class="participants-setup-header">
           <div>
-            <label class="form-label" style="margin:0;">Participants & Share Slots</label>
-            <span class="hint-text">1 person can hold 2+ shares (creates separate payout slots)</span>
+            <label class="form-label" style="margin:0;">Participants & Share Splits</label>
+            <span class="hint-text">Use <strong>0.5 Share</strong> when two members split 1 BC (e.g., 5,000 + 5,000 = 10,000)</span>
           </div>
           <button type="button" class="btn-secondary btn-sm" id="btn-add-participant">+ Add Member</button>
         </div>
 
-        <div id="participant-builder-list" class="participant-builder-list">
-          <!-- Participant rows added dynamically -->
-        </div>
+        <div id="participant-builder-list" class="participant-builder-list"></div>
 
         <div class="slot-counter-bar" id="slot-counter-bar">
           Assigned Slots: <strong>0</strong> / <strong>10</strong>
@@ -303,17 +360,32 @@
     </div>
   </div>
 
-  <!-- MODAL: BACKUP & RESTORE -->
+  <!-- MODAL: PROFILE, SECURITY & BACKUP -->
   <div id="modal-backup" class="modal-backdrop hidden">
     <div class="modal-sheet">
       <div class="modal-header">
-        <h3>Backup & Data Sync</h3>
+        <h3>Profile, Security & Backup</h3>
         <button class="btn-close" id="btn-close-backup">×</button>
       </div>
       <div class="modal-body">
-        <p class="hint-text" style="margin-bottom:12px;">All records are saved locally on your device. Copy your backup code below to transfer or restore across devices.</p>
-        <textarea id="backup-code-area" class="form-input" rows="4" placeholder="Backup JSON string..."></textarea>
-        <div class="input-row" style="margin-top:12px;">
+        <div class="input-row">
+          <div class="input-col">
+            <label class="form-label">Organizer Name</label>
+            <input type="text" id="edit-username" class="form-input" />
+          </div>
+          <div class="input-col">
+            <label class="form-label">4-Digit App PIN</label>
+            <input type="password" id="edit-pin" class="form-input" maxlength="4" inputmode="numeric" placeholder="Optional" />
+          </div>
+        </div>
+        <button type="button" class="btn-secondary btn-full" id="btn-save-profile" style="margin-bottom:16px;">Update Profile & PIN</button>
+
+        <hr style="border:none; border-top:1px solid var(--border-subtle); margin-bottom:14px;" />
+
+        <label class="form-label">Device Backup Code (JSON)</label>
+        <p class="hint-text" style="margin-bottom:8px;">Copy this code to back up your committees or transfer to another phone.</p>
+        <textarea id="backup-code-area" class="form-input" rows="3"></textarea>
+        <div class="input-row" style="margin-top:10px;">
           <button type="button" class="btn-secondary btn-full" id="btn-copy-backup">Copy Backup</button>
           <button type="button" class="btn-primary btn-full" id="btn-restore-backup">Restore Data</button>
         </div>
