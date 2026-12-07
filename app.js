@@ -62,8 +62,29 @@ function saveState() {
 
 function registerServiceWorker() {
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.register('sw.js').then((reg) => {
+      reg.addEventListener('updatefound', () => {
+        const newWorker = reg.installing;
+        newWorker.addEventListener('statechange', () => {
+          if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+            showUpdateToast();
+          }
+        });
+      });
+    }).catch(() => {});
   }
+}
+
+function showUpdateToast() {
+  if (document.getElementById('update-toast')) return;
+  const toast = document.createElement('div');
+  toast.id = 'update-toast';
+  toast.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#1E293B;color:#fff;padding:10px 16px;border-radius:12px;z-index:999;display:flex;align-items:center;gap:12px;box-shadow:0 6px 20px rgba(0,0,0,0.25);font-size:13px;';
+  toast.innerHTML = `
+    <span>New app update available!</span>
+    <button onclick="window.location.reload()" style="background:#2E6F5E;color:#fff;border:none;padding:6px 12px;border-radius:8px;font-weight:600;cursor:pointer;">Update Now</button>
+  `;
+  document.body.appendChild(toast);
 }
 
 function setDefaultCalendarInputs() {
