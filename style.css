@@ -36,15 +36,84 @@ h1, h2, h3 {
   color: var(--text-navy);
 }
 
+/* Welcome & Security Lock Overlay */
+.welcome-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--bg-ivory);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.welcome-card {
+  background: var(--surface-white);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  padding: 28px 22px;
+  max-width: 420px;
+  width: 100%;
+  box-shadow: var(--shadow-soft);
+  text-align: center;
+}
+
+.welcome-logo {
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
+  background: var(--sage-primary);
+  color: #fff;
+  font-weight: 700;
+  font-size: 20px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 14px;
+}
+
+.welcome-card h1 {
+  font-size: 21px;
+  margin-bottom: 6px;
+}
+
+.welcome-card p {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-bottom: 20px;
+}
+
+.welcome-card .input-col {
+  text-align: left;
+}
+
+.pin-box {
+  text-align: center;
+  font-size: 22px;
+  letter-spacing: 8px;
+  font-weight: 700;
+}
+
+.security-note {
+  margin-top: 18px;
+  padding: 10px 12px;
+  background: var(--sage-light);
+  color: var(--sage-primary);
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: left;
+}
+
 /* Header */
 .app-header {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgba(247, 245, 240, 0.92);
+  background: rgba(247, 245, 240, 0.94);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border-subtle);
-  padding: 14px 18px;
+  padding: 12px 18px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -54,6 +123,12 @@ h1, h2, h3 {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .logo-badge {
@@ -69,7 +144,7 @@ h1, h2, h3 {
 }
 
 .app-title {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
 }
 
@@ -82,8 +157,8 @@ h1, h2, h3 {
   background: var(--surface-white);
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   display: grid;
   place-items: center;
   color: var(--text-navy);
@@ -233,11 +308,6 @@ h1, h2, h3 {
   padding: 16px;
   box-shadow: var(--shadow-soft);
   cursor: pointer;
-  transition: transform 0.15s ease;
-}
-
-.bc-card:active {
-  transform: scale(0.99);
 }
 
 .bc-card-top {
@@ -332,7 +402,7 @@ h1, h2, h3 {
   font-size: 14px;
 }
 
-/* Month Navigation */
+/* Month Navigation & Calendar Jump Dropdown */
 .month-nav-bar {
   display: flex;
   align-items: center;
@@ -357,18 +427,29 @@ h1, h2, h3 {
 
 .month-info {
   text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
 }
 
 .month-label {
-  display: block;
   font-size: 11px;
   color: var(--sage-primary);
   font-weight: 600;
   text-transform: uppercase;
 }
 
-.month-calendar-name {
-  font-size: 15px;
+.month-jump-dropdown {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-navy);
+  background: var(--bg-ivory);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
 }
 
 /* Recipient Card */
@@ -380,6 +461,7 @@ h1, h2, h3 {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
   margin-bottom: 14px;
 }
 
@@ -391,7 +473,7 @@ h1, h2, h3 {
 }
 
 .recipient-info h3 {
-  font-size: 17px;
+  font-size: 16px;
   margin: 2px 0;
 }
 
@@ -410,6 +492,7 @@ h1, h2, h3 {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 /* Collection Progress */
@@ -447,40 +530,71 @@ h1, h2, h3 {
   color: var(--text-muted);
 }
 
-/* WhatsApp Reminder Bar */
-.reminder-bar {
+/* Selective WhatsApp Reminder Hub */
+.reminder-hub-card {
   background: var(--surface-white);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid #B8E3CB;
   border-radius: var(--radius-md);
   padding: 14px;
   margin-bottom: 18px;
 }
 
-.reminder-text strong {
-  display: block;
-  font-size: 14px;
+.reminder-hub-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 10px;
 }
 
-.reminder-text span {
+.reminder-hub-header strong {
+  display: block;
+  font-size: 14px;
+  color: var(--whatsapp-green);
+}
+
+.reminder-hub-header span {
   font-size: 12px;
   color: var(--text-muted);
 }
 
-.reminder-buttons {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-top: 10px;
+.tone-select {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-ivory);
+  color: var(--text-navy);
 }
 
-.btn-whatsapp-outline {
-  background: #EDF8F2;
-  color: var(--whatsapp-green);
-  border: 1px solid #B8E3CB;
+.unpaid-tick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.unpaid-tick-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg-ivory);
+  padding: 8px 10px;
   border-radius: 8px;
-  padding: 9px;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 13px;
+}
+
+.unpaid-tick-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.unpaid-tick-left input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--whatsapp-green);
   cursor: pointer;
 }
 
@@ -489,10 +603,15 @@ h1, h2, h3 {
   color: #fff;
   border: none;
   border-radius: 8px;
-  padding: 9px;
-  font-size: 12px;
+  padding: 11px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+}
+
+.btn-whatsapp-solid:disabled {
+  background: #94A3B8;
+  cursor: not-allowed;
 }
 
 /* Member Checklist */
@@ -536,6 +655,7 @@ h1, h2, h3 {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-wrap: wrap;
 }
 
 .share-badge {
@@ -546,31 +666,19 @@ h1, h2, h3 {
   color: var(--text-navy);
 }
 
+.share-badge.half {
+  background: var(--terracotta-light);
+  color: var(--terracotta);
+}
+
 .member-meta {
   font-size: 12px;
   color: var(--text-muted);
 }
 
-.member-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .member-due {
   font-weight: 700;
   font-size: 14px;
-}
-
-.btn-wa-mini {
-  background: #EDF8F2;
-  color: var(--whatsapp-green);
-  border: none;
-  border-radius: 6px;
-  padding: 6px 8px;
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
 }
 
 /* Forms & Modals */
@@ -614,6 +722,15 @@ h1, h2, h3 {
 
 .hidden {
   display: none !important;
+}
+
+.auto-month-pill {
+  background: var(--terracotta-light);
+  color: var(--terracotta);
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  margin-bottom: 12px;
 }
 
 /* Planner Result Cards */
@@ -699,7 +816,7 @@ h1, h2, h3 {
   border: none;
   background: none;
   padding: 8px;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   border-radius: 6px;
   cursor: pointer;
@@ -727,6 +844,7 @@ h1, h2, h3 {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   margin-bottom: 10px;
 }
 
@@ -739,7 +857,7 @@ h1, h2, h3 {
 
 .p-builder-row {
   display: grid;
-  grid-template-columns: 1.4fr 1.2fr 0.7fr auto;
+  grid-template-columns: 1.3fr 1.2fr 0.85fr auto;
   gap: 6px;
   align-items: center;
   background: var(--bg-ivory);
@@ -748,7 +866,7 @@ h1, h2, h3 {
 }
 
 .p-builder-row input, .p-builder-row select {
-  padding: 7px 8px;
+  padding: 7px 6px;
   font-size: 12px;
   border: 1px solid var(--border-subtle);
   border-radius: 6px;
